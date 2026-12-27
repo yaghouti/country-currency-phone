@@ -9,12 +9,22 @@ import { CountryCurrencyPhone } from 'country-currency-phone';
 const countryCurrencyPhone = new CountryCurrencyPhone();
 ```
 
+TypeScript declarations are included, so no `@types` package is needed. The type of a record is exported as `ICountryCurrencyPhone`.
+
+An unknown value gives `undefined` from the country getters and an empty array from the currency and phone code getters.
+
 #### Get By Country Name
 ```ts
 const record = countryCurrencyPhone.getByCountryName('Iran');
 // {
 //   country: {
-//     names: ['Iran', 'Iran, Islamic Republic of'],
+//     names: [
+//       'Iran',
+//       'Iran, Islamic Republic of',
+//       'Iran (Islamic Republic of)',
+//       'Iran, Islamic Republic of Persian Gulf',
+//       'Iran (Islamic Republic of Persian Gulf)'
+//     ],
 //     alpha2: 'IR',
 //     alpha3: 'IRN'
 //   },
@@ -30,7 +40,7 @@ const record = countryCurrencyPhone.getByCountryName('Iran');
 #### Get By Country Alpha2 or Alpha3
 ```ts
 const record1 = countryCurrencyPhone.getByCountryAlpha2('DE');
-const record2 = countryCurrencyPhone.getByCountryAlpha2('DEU');
+const record2 = countryCurrencyPhone.getByCountryAlpha3('DEU');
 // {
 //   country: {
 //     names: ['Germany'],
@@ -53,8 +63,8 @@ const records2 = countryCurrencyPhone.getByCurrencyAlpha3('USD');
 const records3 = countryCurrencyPhone.getByCurrencySymbol('$');
 // [
 //   { country: { names: ['American Samoa'], alpha2: 'AS', alpha3: 'ASM' }, currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' }, phoneCodes: ['+1 684'] },
-//   { country: { names: ['Bonaire, Saint Eustatius and Saba'], alpha2: 'BQ', alpha3: 'BES' }, currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' }, phoneCodes: ['+599 7'] },
-//   { country: { names: ['British Indian Ocean Territory'], alpha2: 'IO', alpha3: 'IOT' }, currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' }, phoneCodes: ['+246'] },
+//   { country: { names: ['Bonaire', 'Bonaire, Saint Eustatius and Saba'], alpha2: 'BQ', alpha3: 'BES' }, currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' }, phoneCodes: ['+599 7'] },
+//   { country: { names: ['Ecuador'], alpha2: 'EC', alpha3: 'ECU' }, currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' }, phoneCodes: ['+593'] },
 //   ...
 // ]
 ```
@@ -81,6 +91,10 @@ const items = countryCurrencyPhone.getAll();
 
 #### Add New records
 **NB:** These items won't be stored permanently.
+
+- If a record with the same country alpha2 and alpha3 exists, as in the example below, the new record replaces it. No getter returns the old record any more, neither by an old country name, currency or phone code. Other countries with the same currency or phone code are still found.
+- If the alpha2 and alpha3 do not belong to the same existing record, but at least one of them exists, `addToDB` throws an error and changes nothing.
+
 ```ts
 const item = {
   country: {
@@ -95,11 +109,9 @@ const item = {
   },
   phoneCodes: ['+98']
 };
-// As there is a record with country alpha2 and alpha3 in the db, that record will be replaced with this one.
-// If only one of the country alpha2 or alpha3 exists in the db, calling `addToDB` will throw error.
 countryCurrencyPhone.addToDB(item);
 
-let record = countryCurrencyPhone.getByCountry(item.country.names[0]);
+const record = countryCurrencyPhone.getByCountryName(item.country.names[0]);
 // {
 //   country: {
 //     names: ['Iran (Islamic Republic of Persian Gulf)'],

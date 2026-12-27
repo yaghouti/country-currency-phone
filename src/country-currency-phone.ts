@@ -34,7 +34,7 @@ export class CountryCurrencyPhone {
     return this.countryAlpha3s.get(alpha3);
   }
 
-  public getByCurrencyName(name: string): ICountryCurrencyPhone[] | undefined {
+  public getByCurrencyName(name: string): ICountryCurrencyPhone[] {
     const items: ICountryCurrencyPhone[] = [];
     this.currencyNames.get(name)?.forEach((item) => {
       items.push(item);
@@ -43,9 +43,7 @@ export class CountryCurrencyPhone {
     return items;
   }
 
-  public getByCurrencyAlpha3(
-    alpha3: string,
-  ): ICountryCurrencyPhone[] | undefined {
+  public getByCurrencyAlpha3(alpha3: string): ICountryCurrencyPhone[] {
     const items: ICountryCurrencyPhone[] = [];
     this.currencyAlpha3s.get(alpha3)?.forEach((item) => {
       items.push(item);
@@ -54,9 +52,7 @@ export class CountryCurrencyPhone {
     return items;
   }
 
-  public getByCurrencySymbol(
-    symbol: string,
-  ): ICountryCurrencyPhone[] | undefined {
+  public getByCurrencySymbol(symbol: string): ICountryCurrencyPhone[] {
     const items: ICountryCurrencyPhone[] = [];
     this.currencySymbols.get(symbol)?.forEach((item) => {
       items.push(item);
@@ -84,63 +80,67 @@ export class CountryCurrencyPhone {
   }
 
   public addToDB(item: ICountryCurrencyPhone): void {
-    let existingRecord = this.getByCountryAlpha2(item.country.alpha2);
-    if (
-      existingRecord &&
-      existingRecord.country.alpha3 !== item.country.alpha3
-    ) {
-      throw new Error('Country alpha2 already exists!');
+    const { alpha2, alpha3 } = item.country;
+    const existingRecord = this.getByCountryAlpha2(alpha2);
+    if (existingRecord !== this.getByCountryAlpha3(alpha3)) {
+      throw new Error(
+        existingRecord
+          ? 'Country alpha2 already exists!'
+          : 'Country alpha3 already exists!',
+      );
     }
 
-    existingRecord = this.getByCountryAlpha3(item.country.alpha3);
-    if (
-      existingRecord &&
-      existingRecord.country.alpha2 !== item.country.alpha2
-    ) {
-      throw new Error('Country alpha3 already exists!');
+    const names = [...item.country.names];
+    const entries: [Map<string, Set<ICountryCurrencyPhone>>, string][] = [
+      [this.currencyNames, item.currency.name],
+      [this.currencyAlpha3s, item.currency.alpha3],
+      [this.currencySymbols, item.currency.symbol],
+    ];
+    item.phoneCodes.forEach((phoneCode) => {
+      entries.push([this.phoneCodes, phoneCode]);
+    });
+
+    if (existingRecord) {
+      this.removeFromLookups(existingRecord);
     }
 
-    for (const name of item.country.names) {
+    for (const name of names) {
       this.countryNames.set(name, item);
     }
 
-    this.countryAlpha2s.set(item.country.alpha2, item);
+    this.countryAlpha2s.set(alpha2, item);
 
-    this.countryAlpha3s.set(item.country.alpha3, item);
+    this.countryAlpha3s.set(alpha3, item);
 
-    let itemSet = this.currencyNames.get(item.currency.name);
-    if (itemSet) {
-      itemSet.add(item);
-    } else {
-      itemSet = new Set<ICountryCurrencyPhone>().add(item);
-      this.currencyNames.set(item.currency.name, itemSet);
-    }
-
-    itemSet = this.currencyAlpha3s.get(item.currency.alpha3);
-    if (itemSet) {
-      itemSet.add(item);
-    } else {
-      itemSet = new Set<ICountryCurrencyPhone>().add(item);
-      this.currencyAlpha3s.set(item.currency.alpha3, itemSet);
-    }
-
-    itemSet = this.currencySymbols.get(item.currency.symbol);
-    if (itemSet) {
-      itemSet.add(item);
-    } else {
-      itemSet = new Set<ICountryCurrencyPhone>().add(item);
-      this.currencySymbols.set(item.currency.symbol, itemSet);
-    }
-
-    item.phoneCodes.forEach((phoneCode) => {
-      itemSet = this.phoneCodes.get(phoneCode);
+    for (const [lookup, key] of entries) {
+      const itemSet = lookup.get(key);
       if (itemSet) {
         itemSet.add(item);
       } else {
-        itemSet = new Set<ICountryCurrencyPhone>().add(item);
-        this.phoneCodes.set(phoneCode, itemSet);
+        lookup.set(key, new Set<ICountryCurrencyPhone>().add(item));
+      }
+    }
+  }
+
+  private removeFromLookups(record: ICountryCurrencyPhone): void {
+    this.countryNames.forEach((item, name) => {
+      if (item === record) {
+        this.countryNames.delete(name);
       }
     });
+
+    for (const lookup of [
+      this.currencyNames,
+      this.currencyAlpha3s,
+      this.currencySymbols,
+      this.phoneCodes,
+    ]) {
+      lookup.forEach((itemSet, key) => {
+        if (itemSet.delete(record) && itemSet.size === 0) {
+          lookup.delete(key);
+        }
+      });
+    }
   }
 
   private loadDb(): void {
