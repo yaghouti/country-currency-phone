@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { describe, it } from 'mocha';
+import { beforeEach, describe, it } from 'mocha';
 import { CountryCurrencyPhone } from '../src/country-currency-phone';
 import { ICountryCurrencyPhone } from '../src/interfaces';
 import * as fs from 'fs';
@@ -9,337 +9,418 @@ const db: ICountryCurrencyPhone[] = JSON.parse(
   fs.readFileSync(path.join(__dirname, '../src/db.json'), 'utf-8'),
 );
 
-function getSampleRecord(): ICountryCurrencyPhone {
-  const index = Math.floor(Math.random() * db.length);
-  return db[index];
+const germany: ICountryCurrencyPhone = {
+  country: { names: ['Germany'], alpha2: 'DE', alpha3: 'DEU' },
+  currency: { name: 'Euro', alpha3: 'EUR', symbol: '€' },
+  phoneCodes: ['+49'],
+};
+
+const iran: ICountryCurrencyPhone = {
+  country: {
+    names: [
+      'Iran',
+      'Iran, Islamic Republic of',
+      'Iran (Islamic Republic of)',
+      'Iran, Islamic Republic of Persian Gulf',
+      'Iran (Islamic Republic of Persian Gulf)',
+    ],
+    alpha2: 'IR',
+    alpha3: 'IRN',
+  },
+  currency: { name: 'Iranian Rial', alpha3: 'IRR', symbol: 'IRR' },
+  phoneCodes: ['+98'],
+};
+
+const canada: ICountryCurrencyPhone = {
+  country: { names: ['Canada'], alpha2: 'CA', alpha3: 'CAN' },
+  currency: { name: 'Canadian Dollar', alpha3: 'CAD', symbol: 'CA$' },
+  phoneCodes: ['+1'],
+};
+
+const unitedStates: ICountryCurrencyPhone = {
+  country: { names: ['United States'], alpha2: 'US', alpha3: 'USA' },
+  currency: { name: 'US Dollar', alpha3: 'USD', symbol: '$' },
+  phoneCodes: ['+1'],
+};
+
+const poundCountries = ['GB', 'GG', 'GS', 'IM', 'JE'];
+
+function newRecord(alpha2: string, alpha3: string): ICountryCurrencyPhone {
+  return {
+    country: { names: ['New name 1', 'New name 2'], alpha2, alpha3 },
+    currency: { name: 'New currency', alpha3: 'NEW', symbol: 'NEW$' },
+    phoneCodes: ['+000 1', '+000 2'],
+  };
 }
 
-function compare(
-  record: ICountryCurrencyPhone | undefined,
-  expected: ICountryCurrencyPhone,
-): void {
-  expect(record).to.exist;
-  expect(record?.country).to.exist;
-  expect(Array.isArray(record?.country.names)).to.equal(true);
-  expect(record?.country.names.length).to.equal(expected.country.names.length);
-  record?.country.names.forEach((name, index) => {
-    expect(name).to.equal(expected.country.names[index]);
-  });
-  expect(record?.country.alpha2).to.equal(expected.country.alpha2);
-  expect(record?.country.alpha3).to.equal(expected.country.alpha3);
-  expect(record?.currency).to.exist;
-  expect(record?.currency.name).to.equal(expected.currency.name);
-  expect(record?.currency.alpha3).to.equal(expected.currency.alpha3);
-  expect(record?.currency.symbol).to.equal(expected.currency.symbol);
-  expect(Array.isArray(record?.phoneCodes)).to.equal(true);
-  expect(record?.phoneCodes.length).to.equal(expected.phoneCodes.length);
-  record?.phoneCodes.forEach((phoneCode, index) => {
-    expect(phoneCode).to.equal(expected.phoneCodes[index]);
-  });
+function alpha2s(records: ICountryCurrencyPhone[]): string[] {
+  return records.map((record) => record.country.alpha2);
+}
+
+function answers(
+  countryCurrencyPhone: CountryCurrencyPhone,
+  records: ICountryCurrencyPhone[],
+): unknown[] {
+  return [
+    countryCurrencyPhone.getAll(),
+    ...records.map(({ country, currency, phoneCodes }) => [
+      country.names.map((name) => countryCurrencyPhone.getByCountryName(name)),
+      countryCurrencyPhone.getByCountryAlpha2(country.alpha2),
+      countryCurrencyPhone.getByCountryAlpha3(country.alpha3),
+      countryCurrencyPhone.getByCurrencyName(currency.name),
+      countryCurrencyPhone.getByCurrencyAlpha3(currency.alpha3),
+      countryCurrencyPhone.getByCurrencySymbol(currency.symbol),
+      phoneCodes.map((code) => countryCurrencyPhone.getByPhoneCode(code)),
+    ]),
+  ];
 }
 
 describe('CountryCurrencyPhone', () => {
-  it('should create an instance of CountryCurrencyPhone', () => {
-    const countryCurrencyPhone = new CountryCurrencyPhone();
-    expect(countryCurrencyPhone).to.exist;
+  let countryCurrencyPhone: CountryCurrencyPhone;
+
+  beforeEach(() => {
+    countryCurrencyPhone = new CountryCurrencyPhone();
   });
 
   describe('getByCountryName', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
+    it('should get the record by each of its names', () => {
+      for (const name of iran.country.names) {
+        expect(countryCurrencyPhone.getByCountryName(name)).to.deep.equal(iran);
+      }
     });
 
-    it('should get record', () => {
-      const record = countryCurrencyPhone.getByCountryName(
-        sampleRecord.country.names[
-          Math.floor(Math.random() * sampleRecord.country.names.length)
-        ],
+    it('should get undefined for an unknown name', () => {
+      expect(countryCurrencyPhone.getByCountryName('Unknown')).to.equal(
+        undefined,
       );
-
-      compare(record, sampleRecord);
-    });
-    it('should get undefined', () => {
-      const record = countryCurrencyPhone.getByCountryName('Unknown country');
-
-      expect(record).to.not.exist;
     });
   });
 
   describe('getByCountryAlpha2', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
-    });
-
-    it('should get record', () => {
-      const record = countryCurrencyPhone.getByCountryAlpha2(
-        sampleRecord.country.alpha2,
+    it('should get the record', () => {
+      expect(countryCurrencyPhone.getByCountryAlpha2('DE')).to.deep.equal(
+        germany,
       );
-
-      compare(record, sampleRecord);
     });
-    it('should get undefined', () => {
-      const record = countryCurrencyPhone.getByCountryAlpha2('UK');
 
-      expect(record).to.not.exist;
+    it('should get undefined for an unknown code', () => {
+      expect(countryCurrencyPhone.getByCountryAlpha2('UK')).to.equal(undefined);
+      expect(countryCurrencyPhone.getByCountryAlpha2('DEU')).to.equal(
+        undefined,
+      );
     });
   });
 
   describe('getByCountryAlpha3', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
-    });
-
-    it('should get record', () => {
-      const record = countryCurrencyPhone.getByCountryAlpha3(
-        sampleRecord.country.alpha3,
+    it('should get the record', () => {
+      expect(countryCurrencyPhone.getByCountryAlpha3('DEU')).to.deep.equal(
+        germany,
       );
-
-      compare(record, sampleRecord);
     });
-    it('should get undefined', () => {
-      const record = countryCurrencyPhone.getByCountryAlpha3('UnK');
 
-      expect(record).to.not.exist;
+    it('should get undefined for an unknown code', () => {
+      expect(countryCurrencyPhone.getByCountryAlpha3('UnK')).to.equal(
+        undefined,
+      );
+      expect(countryCurrencyPhone.getByCountryAlpha3('DE')).to.equal(undefined);
     });
   });
 
   describe('getByCurrencyName', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
+    it('should get every record with the currency', () => {
+      const records = countryCurrencyPhone.getByCurrencyName('Pound Sterling');
 
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
+      expect(alpha2s(records)).to.have.members(poundCountries);
     });
 
-    it('should get records', () => {
-      const records = countryCurrencyPhone.getByCurrencyName(
-        sampleRecord.currency.name,
+    it('should get an empty array for an unknown name', () => {
+      expect(countryCurrencyPhone.getByCurrencyName('Unknown')).to.deep.equal(
+        [],
       );
-
-      expect(records).to.exist;
-      expect(Array.isArray(records)).to.equal(true);
-      expect(records?.length).to.greaterThanOrEqual(1);
-      let foundIndex = -1;
-      records?.forEach((record, index) => {
-        if (record.country.alpha2 === sampleRecord.country.alpha2) {
-          foundIndex = index;
-        }
-      });
-      expect(foundIndex).to.greaterThanOrEqual(0);
-    });
-    it('should get undefined', () => {
-      const records =
-        countryCurrencyPhone.getByCurrencyName('Unknown currency');
-
-      expect(records?.length).to.equal(0);
     });
   });
 
   describe('getByCurrencyAlpha3', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
+    it('should get every record with the currency', () => {
+      const records = countryCurrencyPhone.getByCurrencyAlpha3('GBP');
 
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
+      expect(alpha2s(records)).to.have.members(poundCountries);
     });
 
-    it('should get records', () => {
-      const records = countryCurrencyPhone.getByCurrencyAlpha3(
-        sampleRecord.currency.alpha3,
-      );
-
-      expect(records).to.exist;
-      expect(Array.isArray(records)).to.equal(true);
-      expect(records?.length).to.greaterThanOrEqual(1);
-      let foundIndex = -1;
-      records?.forEach((record, index) => {
-        if (record.country.alpha2 === sampleRecord.country.alpha2) {
-          foundIndex = index;
-        }
-      });
-      expect(foundIndex).to.greaterThanOrEqual(0);
-    });
-    it('should get undefined', () => {
-      const records = countryCurrencyPhone.getByCurrencyAlpha3('UnK');
-
-      expect(records?.length).to.equal(0);
+    it('should get an empty array for an unknown code', () => {
+      expect(countryCurrencyPhone.getByCurrencyAlpha3('UnK')).to.deep.equal([]);
     });
   });
 
   describe('getByCurrencySymbol', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
+    it('should get every record with the currency', () => {
+      const records = countryCurrencyPhone.getByCurrencySymbol('£');
 
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
+      expect(alpha2s(records)).to.have.members(poundCountries);
     });
 
-    it('should get records', () => {
-      const records = countryCurrencyPhone.getByCurrencySymbol(
-        sampleRecord.currency.symbol,
+    it('should get an empty array for an unknown symbol', () => {
+      expect(countryCurrencyPhone.getByCurrencySymbol('Unknown')).to.deep.equal(
+        [],
       );
-
-      expect(records).to.exist;
-      expect(Array.isArray(records)).to.equal(true);
-      expect(records?.length).to.greaterThanOrEqual(1);
-      let foundIndex = -1;
-      records?.forEach((record, index) => {
-        if (record.country.alpha2 === sampleRecord.country.alpha2) {
-          foundIndex = index;
-        }
-      });
-      expect(foundIndex).to.greaterThanOrEqual(0);
-    });
-    it('should get undefined', () => {
-      const records =
-        countryCurrencyPhone.getByCurrencySymbol('Unknown symbol');
-
-      expect(records?.length).to.equal(0);
     });
   });
 
   describe('getByPhoneCode', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
+    it('should get every record with the phone code', () => {
+      expect(countryCurrencyPhone.getByPhoneCode('+1')).to.deep.equal([
+        canada,
+        unitedStates,
+      ]);
     });
 
-    it('should get records', () => {
-      const records = countryCurrencyPhone.getByPhoneCode(
-        sampleRecord.phoneCodes[
-          Math.floor(Math.random() * sampleRecord.phoneCodes.length)
-        ],
-      );
+    it('should get the record by each of its phone codes', () => {
+      for (const phoneCode of ['+1 809', '+1 829', '+1 849']) {
+        const records = countryCurrencyPhone.getByPhoneCode(phoneCode);
 
-      expect(records).to.exist;
-      expect(Array.isArray(records)).to.equal(true);
-      expect(records?.length).to.greaterThanOrEqual(1);
-      let foundIndex = -1;
-      records?.forEach((record, index) => {
-        if (record.country.alpha2 === sampleRecord.country.alpha2) {
-          foundIndex = index;
-        }
-      });
-      expect(foundIndex).to.greaterThanOrEqual(0);
+        expect(alpha2s(records)).to.deep.equal(['DO']);
+      }
     });
-    it('should get undefined', () => {
-      const records = countryCurrencyPhone.getByPhoneCode('+0');
 
-      expect(records.length).to.equal(0);
+    it('should get an empty array for an unknown phone code', () => {
+      expect(countryCurrencyPhone.getByPhoneCode('+0')).to.deep.equal([]);
     });
   });
 
   describe('getAll', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-    });
-
     it('should get all records', () => {
-      const records = countryCurrencyPhone.getAll();
-
-      expect(records).to.exist;
-      expect(records.length).to.equal(db.length);
+      expect(countryCurrencyPhone.getAll()).to.deep.equal(db);
     });
   });
 
   describe('addToDB', () => {
-    let countryCurrencyPhone: CountryCurrencyPhone;
-    let sampleRecord: ICountryCurrencyPhone;
-
-    beforeEach(() => {
-      countryCurrencyPhone = new CountryCurrencyPhone();
-      sampleRecord = getSampleRecord();
-    });
-
-    it('should add to db', () => {
-      const item: ICountryCurrencyPhone = {
-        country: {
-          names: sampleRecord.country.names.concat(['Name 1', 'Name 2']),
-          alpha2: sampleRecord.country.alpha2,
-          alpha3: sampleRecord.country.alpha3,
-        },
-        currency: {
-          name: sampleRecord.currency.name,
-          alpha3: sampleRecord.currency.alpha3,
-          symbol: sampleRecord.currency.symbol,
-        },
-        phoneCodes: sampleRecord.phoneCodes,
-      };
-      let record = countryCurrencyPhone.getByCountryName('Name 1');
-      expect(record).to.not.exist;
+    it('should add a new record to every lookup', () => {
+      const item = newRecord('ZZ', 'ZZZ');
 
       countryCurrencyPhone.addToDB(item);
 
-      record = countryCurrencyPhone.getByCountryName(item.country.names[0]);
-      compare(record, item);
+      for (const name of item.country.names) {
+        expect(countryCurrencyPhone.getByCountryName(name)).to.equal(item);
+      }
+      expect(countryCurrencyPhone.getByCountryAlpha2('ZZ')).to.equal(item);
+      expect(countryCurrencyPhone.getByCountryAlpha3('ZZZ')).to.equal(item);
+      expect(
+        countryCurrencyPhone.getByCurrencyName('New currency'),
+      ).to.deep.equal([item]);
+      expect(countryCurrencyPhone.getByCurrencyAlpha3('NEW')).to.deep.equal([
+        item,
+      ]);
+      expect(countryCurrencyPhone.getByCurrencySymbol('NEW$')).to.deep.equal([
+        item,
+      ]);
+      for (const phoneCode of item.phoneCodes) {
+        expect(countryCurrencyPhone.getByPhoneCode(phoneCode)).to.deep.equal([
+          item,
+        ]);
+      }
+      expect(countryCurrencyPhone.getAll()).to.deep.equal([...db, item]);
     });
 
-    it('should throw country alpha2 already exists', () => {
-      const item: ICountryCurrencyPhone = {
-        country: {
-          names: ['Name 1', 'Name 2'],
-          alpha2: sampleRecord.country.alpha2,
+    it('should add a new record to an existing currency and phone code', () => {
+      const item = newRecord('ZZ', 'ZZZ');
+      item.currency = { ...canada.currency };
+      item.phoneCodes = ['+1'];
+
+      countryCurrencyPhone.addToDB(item);
+
+      expect(countryCurrencyPhone.getByCurrencyAlpha3('CAD')).to.deep.equal([
+        canada,
+        item,
+      ]);
+      expect(countryCurrencyPhone.getByPhoneCode('+1')).to.deep.equal([
+        canada,
+        unitedStates,
+        item,
+      ]);
+    });
+
+    describe('replacing', () => {
+      it('should replace the record in every lookup', () => {
+        const item = newRecord('IR', 'IRN');
+
+        countryCurrencyPhone.addToDB(item);
+
+        for (const name of iran.country.names) {
+          expect(countryCurrencyPhone.getByCountryName(name)).to.equal(
+            undefined,
+          );
+        }
+        expect(
+          countryCurrencyPhone.getByCurrencyName('Iranian Rial'),
+        ).to.deep.equal([]);
+        expect(countryCurrencyPhone.getByCurrencyAlpha3('IRR')).to.deep.equal(
+          [],
+        );
+        expect(countryCurrencyPhone.getByCurrencySymbol('IRR')).to.deep.equal(
+          [],
+        );
+        expect(countryCurrencyPhone.getByPhoneCode('+98')).to.deep.equal([]);
+
+        expect(countryCurrencyPhone.getByCountryName('New name 1')).to.equal(
+          item,
+        );
+        expect(countryCurrencyPhone.getByCountryAlpha2('IR')).to.equal(item);
+        expect(countryCurrencyPhone.getByCountryAlpha3('IRN')).to.equal(item);
+        expect(countryCurrencyPhone.getByCurrencyAlpha3('NEW')).to.deep.equal([
+          item,
+        ]);
+        expect(countryCurrencyPhone.getByPhoneCode('+000 2')).to.deep.equal([
+          item,
+        ]);
+        expect(countryCurrencyPhone.getAll()).to.deep.equal(
+          db.map((record) => (record.country.alpha2 === 'IR' ? item : record)),
+        );
+      });
+
+      it('should find the new record once by a value it keeps', () => {
+        const item: ICountryCurrencyPhone = {
+          ...iran,
+          country: { ...iran.country, names: ['Iran', 'New name'] },
+        };
+
+        countryCurrencyPhone.addToDB(item);
+
+        expect(countryCurrencyPhone.getByCountryName('Iran')).to.equal(item);
+        expect(countryCurrencyPhone.getByCurrencyAlpha3('IRR')).to.deep.equal([
+          item,
+        ]);
+        expect(countryCurrencyPhone.getByPhoneCode('+98')).to.deep.equal([
+          item,
+        ]);
+      });
+
+      it('should keep other countries with the same currency or phone code', () => {
+        const euro = alpha2s(countryCurrencyPhone.getByCurrencyAlpha3('EUR'));
+
+        countryCurrencyPhone.addToDB(newRecord('DE', 'DEU'));
+        countryCurrencyPhone.addToDB(newRecord('US', 'USA'));
+
+        const otherEuro = euro.filter((alpha2) => alpha2 !== 'DE');
+        for (const records of [
+          countryCurrencyPhone.getByCurrencyName('Euro'),
+          countryCurrencyPhone.getByCurrencyAlpha3('EUR'),
+          countryCurrencyPhone.getByCurrencySymbol('€'),
+        ]) {
+          expect(alpha2s(records)).to.deep.equal(otherEuro);
+        }
+        expect(countryCurrencyPhone.getByPhoneCode('+1')).to.deep.equal([
+          canada,
+        ]);
+      });
+
+      it('should replace a record that was changed in place', () => {
+        const record = countryCurrencyPhone.getByCountryAlpha2('DE');
+        record.country.names = ['New name'];
+        record.currency = {
+          name: 'New currency',
+          alpha3: 'NEW',
+          symbol: 'NEW$',
+        };
+        record.phoneCodes = ['+000'];
+
+        countryCurrencyPhone.addToDB(record);
+
+        expect(countryCurrencyPhone.getByCountryName('Germany')).to.equal(
+          undefined,
+        );
+        for (const records of [
+          countryCurrencyPhone.getByCurrencyName('Euro'),
+          countryCurrencyPhone.getByCurrencyAlpha3('EUR'),
+          countryCurrencyPhone.getByCurrencySymbol('€'),
+          countryCurrencyPhone.getByPhoneCode('+49'),
+        ]) {
+          expect(records).to.not.include(record);
+        }
+        expect(countryCurrencyPhone.getByCountryName('New name')).to.equal(
+          record,
+        );
+        expect(
+          countryCurrencyPhone.getByCurrencyName('New currency'),
+        ).to.deep.equal([record]);
+        expect(countryCurrencyPhone.getByPhoneCode('+000')).to.deep.equal([
+          record,
+        ]);
+        expect(countryCurrencyPhone.getAll()).to.have.lengthOf(db.length);
+      });
+
+      it('should keep a name that another country has taken over', () => {
+        const item = newRecord('ZZ', 'ZZZ');
+        item.country.names = ['Germany'];
+        countryCurrencyPhone.addToDB(item);
+
+        countryCurrencyPhone.addToDB(newRecord('DE', 'DEU'));
+
+        expect(countryCurrencyPhone.getByCountryName('Germany')).to.equal(item);
+      });
+
+      it('should keep the old record when the new one is malformed', () => {
+        const before = answers(new CountryCurrencyPhone(), db);
+        const item = newRecord('DE', 'DEU');
+        delete item.phoneCodes;
+
+        expect(() => countryCurrencyPhone.addToDB(item)).to.throw(TypeError);
+
+        expect(answers(countryCurrencyPhone, db)).to.deep.equal(before);
+        expect(countryCurrencyPhone.getByCountryName('New name 1')).to.equal(
+          undefined,
+        );
+      });
+    });
+
+    describe('rejected input', () => {
+      const alpha2Error = 'Country alpha2 already exists!';
+      const alpha3Error = 'Country alpha3 already exists!';
+
+      for (const { title, alpha2, alpha3, error } of [
+        {
+          title: 'only the alpha2 exists',
+          alpha2: 'DE',
           alpha3: 'ZZZ',
+          error: alpha2Error,
         },
-        currency: {
-          name: sampleRecord.currency.name,
-          alpha3: sampleRecord.currency.alpha3,
-          symbol: sampleRecord.currency.symbol,
-        },
-        phoneCodes: ['+123456'],
-      };
-      const record = countryCurrencyPhone.getByCountryName(
-        item.country.names[0],
-      );
-      expect(record).to.not.exist;
-
-      expect(
-        countryCurrencyPhone.addToDB.bind(countryCurrencyPhone, item),
-      ).to.throw('Country alpha2 already exists!');
-    });
-
-    it('should throw country alpha3 already exists', () => {
-      const item: ICountryCurrencyPhone = {
-        country: {
-          names: ['Name 1', 'Name 2'],
+        {
+          title: 'only the alpha3 exists',
           alpha2: 'ZZ',
-          alpha3: sampleRecord.country.alpha3,
+          alpha3: 'DEU',
+          error: alpha3Error,
         },
-        currency: {
-          name: sampleRecord.currency.name,
-          alpha3: sampleRecord.currency.alpha3,
-          symbol: sampleRecord.currency.symbol,
+        {
+          title: 'the codes belong to different records',
+          alpha2: 'DE',
+          alpha3: 'FRA',
+          error: alpha2Error,
         },
-        phoneCodes: ['+123456'],
-      };
-      const record = countryCurrencyPhone.getByCountryName(
-        item.country.names[0],
-      );
-      expect(record).to.not.exist;
+      ]) {
+        it(`should throw and change nothing when ${title}`, () => {
+          const item = newRecord(alpha2, alpha3);
+          const before = answers(countryCurrencyPhone, [...db, item]);
 
-      expect(
-        countryCurrencyPhone.addToDB.bind(countryCurrencyPhone, item),
-      ).throw('Country alpha3 already exists!');
+          expect(() => countryCurrencyPhone.addToDB(item)).to.throw(error);
+
+          expect(answers(countryCurrencyPhone, [...db, item])).to.deep.equal(
+            before,
+          );
+        });
+      }
+
+      it('should throw when one code of a record was changed in place', () => {
+        const record = countryCurrencyPhone.getByCountryAlpha2('DE');
+        record.country.alpha2 = 'ZZ';
+
+        expect(() => countryCurrencyPhone.addToDB(record)).to.throw(
+          alpha3Error,
+        );
+
+        expect(countryCurrencyPhone.getByCountryAlpha2('ZZ')).to.equal(
+          undefined,
+        );
+        expect(countryCurrencyPhone.getAll()).to.have.lengthOf(db.length);
+      });
     });
   });
 });
