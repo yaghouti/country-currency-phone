@@ -3,6 +3,7 @@
     "rootDir": ".",
     "target": "es2017",
     "sourceMap": true,
+    "declaration": true,
     "outDir": "./build",
     "baseUrl": "./",
     "module": "CommonJS",

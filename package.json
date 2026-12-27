@@ -1,16 +1,24 @@
 {
   "name": "country-currency-phone",
-  "version": "0.1.11",
+  "version": "1.0.0",
   "description": "Provides countries, currencies and phone codes base on ISO names, symbols and codes.",
   "license": "MIT",
   "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "build",
+    "index.ts",
+    "src",
+    "CHANGELOG.md"
+  ],
   "engines": {
     "node": ">=14.0.0"
   },
   "scripts": {
     "lint": "gts lint",
     "clean": "gts clean",
-    "compile": "tsc && mkdir -p build/ && cp src/db.json build/src",
+    "compile": "gts clean && tsc -p tsconfig.build.json && cp src/db.json build/src",
+    "prepack": "npm run compile",
     "fix": "gts fix",
     "test": "mocha -r ts-node/register --project tsconfig.json */**/*.test.ts",
     "test:cov": "nyc --reporter=lcov --reporter=text pnpm run test ",
